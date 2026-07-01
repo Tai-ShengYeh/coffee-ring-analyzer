@@ -1,0 +1,27 @@
+# Whitelist strategy: ignore EVERYTHING at the repo root by default, then
+# explicitly re-include only the two apps and project metadata.
+#
+# This guarantees the unpublished research data in this workspace
+# (data_coffee_ring_assay_development/, Coffee_Ring_Shiny_APP/, coffee_ring/,
+# *.pdf, *.opj, *.xlsx, manuscript drafts, etc.) is NEVER committed or pushed.
+
+/*
+
+# --- re-include the publishable project ---
+!/.gitignore
+!/.github/
+!/README.md
+!/LICENSE
+!/mobile_app/
+!/python_app/
+
+# --- but drop transient / generated files inside the included folders ---
+**/__pycache__/
+*.pyc
+*.pyo
+**/.ipynb_checkpoints/
+**/.DS_Store
+python_app/**/coffee_ring_out/
+python_app/**/out/
+*.egg-info/
+.venv/

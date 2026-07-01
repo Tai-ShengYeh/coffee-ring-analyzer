@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#7a3b00">
+<title>Coffee Ring Analyzer</title>
+<style>
+  :root { --bg:#1c1410; --panel:#2a1f17; --acc:#e8a34d; --acc2:#ffce85; --txt:#f4ead9; --muted:#b79b7d; --line:#4a3623; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:-apple-system,"Segoe UI",Roboto,"Noto Sans TC",sans-serif;
+         background:var(--bg); color:var(--txt); line-height:1.45; }
+  header { padding:14px 16px; background:linear-gradient(135deg,#7a3b00,#c8791f);
+           position:sticky; top:0; z-index:5; box-shadow:0 2px 8px rgba(0,0,0,.4); }
+  header h1 { margin:0; font-size:19px; }
+  header p { margin:2px 0 0; font-size:12px; opacity:.9; }
+  main { padding:14px; max-width:760px; margin:0 auto; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px;
+          padding:14px; margin-bottom:14px; }
+  .card h2 { margin:0 0 10px; font-size:14px; color:var(--acc2); letter-spacing:.3px; }
+  label { display:block; font-size:13px; margin:8px 0 3px; color:var(--muted); }
+  input[type=number], input[type=text] { width:100%; padding:9px 10px; border-radius:8px;
+          border:1px solid var(--line); background:#1a120c; color:var(--txt); font-size:15px; }
+  input[type=range] { width:100%; accent-color:var(--acc); }
+  .row { display:flex; gap:10px; }
+  .row > * { flex:1; }
+  button { width:100%; padding:12px; border:none; border-radius:10px; font-size:15px;
+           font-weight:600; background:var(--acc); color:#301700; margin-top:10px; cursor:pointer; }
+  button.sec { background:#3d2c1c; color:var(--acc2); border:1px solid var(--line); }
+  button:active { transform:translateY(1px); }
+  .btnrow { display:flex; gap:10px; }
+  .btnrow button { margin-top:0; }
+  .canvas-wrap { position:relative; width:100%; touch-action:none; }
+  canvas { display:block; width:100%; border-radius:8px; }
+  #overlay { position:absolute; left:0; top:0; }
+  .seg { display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .seg button { margin:0; border-radius:0; background:#1a120c; color:var(--muted); font-weight:500; }
+  .seg button.on { background:var(--acc); color:#301700; }
+  table { width:100%; border-collapse:collapse; font-size:12px; margin-top:8px; }
+  th,td { border:1px solid var(--line); padding:4px 6px; text-align:right; }
+  th { color:var(--acc2); }
+  td:first-child, th:first-child { text-align:left; color:var(--muted); }
+  .stats { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .stat { flex:1 1 30%; background:#1a120c; border:1px solid var(--line);
+          border-radius:8px; padding:8px; text-align:center; }
+  .stat b { display:block; font-size:17px; color:var(--acc2); }
+  .stat span { font-size:11px; color:var(--muted); }
+  .hint { font-size:12px; color:var(--muted); margin:4px 0 0; }
+  .hidden { display:none; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:10px; font-size:12px; font-weight:600; }
+  .good { background:#1f5130; color:#8ff0b4; } .poor { background:#5a2020; color:#ffb0b0; }
+  .file-btn { display:block; text-align:center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>☕ Coffee Ring Analyzer</h1>
+  <p>手機版咖啡環效應分析 · 拍照或上傳 · 離線可用</p>
+</header>
+<main>
+
+  <div class="card">
+    <h2>1 · 影像來源</h2>
+    <div class="btnrow">
+      <button class="sec file-btn" onclick="startCam()">🎥 即時預覽</button>
+      <button class="sec file-btn" onclick="camIn.click()">📷 拍照</button>
+      <button class="sec file-btn" onclick="fileIn.click()">🖼️ 上傳</button>
+    </div>
+    <input id="camIn" type="file" accept="image/*" capture="environment" class="hidden">
+    <input id="fileIn" type="file" accept="image/*" class="hidden">
+    <button class="sec" style="margin-top:8px" onclick="makeSample()">🧪 載入範例圖 (示範用)</button>
+
+    <div id="camBox" class="hidden" style="margin-top:10px">
+      <div class="canvas-wrap"><video id="video" playsinline autoplay muted style="width:100%;border-radius:8px;background:#000"></video></div>
+      <label>鏡頭</label>
+      <select id="camSel" style="width:100%;padding:9px;border-radius:8px;background:#1a120c;color:var(--txt);border:1px solid var(--line)"></select>
+      <div class="btnrow" style="margin-top:8px">
+        <button onclick="capture()">📸 擷取此畫面</button>
+        <button class="sec" onclick="stopCam()">✖ 關閉相機</button>
+      </div>
+    </div>
+    <p id="camErr" class="hint" style="color:#ffb0b0"></p>
+    <p class="hint">建議在均勻光線下、垂直俯拍整排樣點。即時預覽需 https 或 localhost。</p>
+  </div>
+
+  <div id="workCard" class="card hidden">
+    <h2>2 · 影像與網格</h2>
+    <div class="canvas-wrap" id="cwrap">
+      <canvas id="img"></canvas>
+      <canvas id="overlay"></canvas>
+    </div>
+    <p class="hint">拖曳四個角把方框對準整排樣點；程式會平均分割成欄×列。</p>
+    <div class="row">
+      <div><label>欄數 (含空白)</label><input id="cols" type="number" min="2" max="30" value="8"></div>
+      <div><label>列數 (重複)</label><input id="rows" type="number" min="1" max="12" value="3"></div>
+    </div>
+    <div class="btnrow" style="margin-top:8px">
+      <button class="sec" onclick="autoGrid()">🎯 自動偵測方框</button>
+      <button class="sec" onclick="autoThresh()">✨ 自動閾值</button>
+    </div>
+  </div>
+
+  <div id="ctrlCard" class="card hidden">
+    <h2>3 · 閾值與指標</h2>
+    <label>閾值 (Threshold): <span id="thVal">0.43</span></label>
+    <input id="th" type="range" min="0" max="1" step="0.005" value="0.43">
+    <label>量測指標</label>
+    <div class="seg" id="metricSeg">
+      <button class="on" data-m="count">像素數 (area)</button>
+      <button data-m="intensity">積分強度</button>
+    </div>
+    <label style="margin-top:10px">顯示</label>
+    <div class="seg" id="viewSeg">
+      <button class="on" data-v="orig">原圖</button>
+      <button data-v="mask">閾值遮罩</button>
+    </div>
+    <label style="margin-top:10px">濃度 (逗號分隔，對應非空白欄)</label>
+    <input id="conc" type="text" value="0.01, 0.09, 0.23, 0.46, 0.91, 3.63, 7.27">
+    <button onclick="analyze()">🔬 分析並繪製校正曲線</button>
+  </div>
+
+  <div id="resCard" class="card hidden">
+    <h2>4 · 結果</h2>
+    <div id="stats" class="stats"></div>
+    <canvas id="cal" height="360"></canvas>
+    <div id="tableWrap"></div>
+    <button class="sec" onclick="exportCSV()">⬇️ 匯出 CSV</button>
+  </div>
+
+  <div class="card">
+    <h2>關於</h2>
+    <p><a href="tutorial.html" style="color:var(--acc2);font-weight:600">📖 開啟使用教學</a></p>
+    <p class="hint">單檔網頁程式，所有運算在你的手機瀏覽器內完成，影像不會上傳到任何伺服器。
+    對應 Python/桌面版的 count / intensity 指標、Otsu 自動閾值、以及三參數 logistic 校正曲線
+    (顯示 R²、EC50、LOD)。</p>
+  </div>
+</main>
+
+<script>
+"use strict";
+// ---------- state ----------
+let IMG = { w:0, h:0, gray:null, rgba:null };   // gray: Float32 0..1, indexed y*w+x
+let ROI = { x0:0.04, y0:0.08, x1:0.98, y1:0.92 }; // normalized fractions
+let METRIC = "count", VIEW = "orig";
+let LAST = null; // last analysis result for CSV
+
+const $ = id => document.getElementById(id);
+const imgCanvas = $("img"), overlay = $("overlay");
+const ictx = imgCanvas.getContext("2d"), octx = overlay.getContext("2d");
+
+// ---------- image loading ----------
+$("camIn").addEventListener("change", e => loadFile(e.target.files[0]));
+$("fileIn").addEventListener("change", e => loadFile(e.target.files[0]));
+
+function loadFile(file){
+  if(!file) return;
+  const img = new Image();
+  img.onload = () => ingest(img, img.width, img.height);
+  img.src = URL.createObjectURL(file);
+}
+
+// Shared ingestion path for any drawable source (image, video frame, canvas).
+function ingest(src, natW, natH){
+  if(!natW || !natH) return;
+  // Downscale very large sources for performance (cap longest side).
+  const cap = 1600, scale = Math.min(1, cap/Math.max(natW,natH));
+  const w = Math.round(natW*scale), h = Math.round(natH*scale);
+  const off = document.createElement("canvas"); off.width=w; off.height=h;
+  const octx2 = off.getContext("2d"); octx2.drawImage(src,0,0,w,h);
+  const data = octx2.getImageData(0,0,w,h).data;
+  const gray = new Float32Array(w*h);
+  for(let i=0,p=0;i<gray.length;i++,p+=4)
+    gray[i] = (0.299*data[p]+0.587*data[p+1]+0.114*data[p+2])/255;
+  IMG = { w, h, gray, rgba:data };
+  imgCanvas.width=w; imgCanvas.height=h; overlay.width=w; overlay.height=h;
+  $("workCard").classList.remove("hidden");
+  $("ctrlCard").classList.remove("hidden");
+  drawImage(); drawOverlay();
+  autoGrid(); autoThresh();
+}
+
+// ---------- synthetic demo plate (offline, no research data) ----------
+function makeSample(){
+  const w=640, h=240, cols=8, rows=3;
+  const c=document.createElement("canvas"); c.width=w; c.height=h;
+  const g=c.getContext("2d");
+  g.fillStyle="#7a3b12"; g.fillRect(0,0,w,h);            // brown substrate
+  const mx=40, my=36, gx=(w-2*mx)/cols, gy=(h-2*my)/rows;
+  for(let r=0;r<rows;r++) for(let cc=0;cc<cols;cc++){
+    const cx=mx+gx*(cc+0.5), cy=my+gy*(r+0.5), rad=Math.min(gx,gy)*0.34;
+    const f=cc/(cols-1);                                  // 0 (blank) .. 1
+    // brighter + slightly thicker ring with concentration -> area grows
+    g.lineWidth=rad*(0.32+0.30*f);
+    g.strokeStyle=`rgba(255,${Math.round(170+70*f)},70,${(0.45+0.55*f).toFixed(2)})`;
+    g.beginPath(); g.arc(cx,cy,rad,0,7); g.stroke();
+  }
+  ingest(c,w,h);
+  $("conc").value = "0.01, 0.09, 0.23, 0.46, 0.91, 3.63, 7.27";
+}
+
+// ---------- live webcam preview (getUserMedia) ----------
+let STREAM = null;
+const video = $("video");
+
+async function startCam(deviceId){
+  $("camErr").textContent = "";
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    $("camErr").textContent = "此瀏覽器不支援即時相機；請改用「拍照」或「上傳」。"; return;
+  }
+  try {
+    stopCam();
+    const constraints = deviceId
+      ? { video:{ deviceId:{ exact:deviceId } } }
+      : { video:{ facingMode:{ ideal:"environment" } } };
+    STREAM = await navigator.mediaDevices.getUserMedia(constraints);
+    video.srcObject = STREAM;
+    await video.play().catch(()=>{});
+    $("camBox").classList.remove("hidden");
+    await populateCameras();
+  } catch(err){
+    $("camErr").textContent = "無法開啟相機：" + (err && err.message ? err.message : err) +
+      "（需 https 或 localhost，並允許相機權限）";
+  }
+}
+
+async function populateCameras(){
+  try {
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="videoinput");
+    const sel = $("camSel"); if(devs.length<2){ sel.style.display="none"; return; }
+    sel.style.display="block";
+    const cur = STREAM && STREAM.getVideoTracks()[0] ? STREAM.getVideoTracks()[0].getSettings().deviceId : "";
+    sel.innerHTML = devs.map((d,i)=>`<option value="${d.deviceId}" ${d.deviceId===cur?"selected":""}>${d.label||("鏡頭 "+(i+1))}</option>`).join("");
+    sel.onchange = () => startCam(sel.value);
+  } catch(e){ /* labels need permission; ignore */ }
+}
+
+function capture(){
+  if(!STREAM || !video.videoWidth){ $("camErr").textContent="畫面尚未就緒，請稍候再擷取。"; return; }
+  ingest(video, video.videoWidth, video.videoHeight);
+  stopCam();
+  $("workCard").scrollIntoView({behavior:"smooth"});
+}
+
+function stopCam(){
+  if(STREAM){ STREAM.getTracks().forEach(t=>t.stop()); STREAM=null; }
+  video.srcObject = null;
+  $("camBox").classList.add("hidden");
+}
+window.addEventListener("pagehide", stopCam);
+
+// ---------- drawing ----------
+function drawImage(){
+  const {w,h,rgba} = IMG; if(!w) return;
+  const id = new ImageData(w,h);
+  if(VIEW==="orig"){ id.data.set(rgba); }
+  else { // mask view
+    const t = parseFloat($("th").value);
+    for(let i=0,p=0;i<IMG.gray.length;i++,p+=4){
+      const on = IMG.gray[i] > t ? 255 : 15;
+      id.data[p]=id.data[p+1]=id.data[p+2]=on; id.data[p+3]=255;
+    }
+  }
+  ictx.putImageData(id,0,0);
+}
+
+function gridLines(){
+  const cols = clampInt($("cols").value,2,30), rows = clampInt($("rows").value,1,12);
+  const {w,h} = IMG;
+  const xs=[], ys=[];
+  for(let c=0;c<=cols;c++) xs.push((ROI.x0 + (ROI.x1-ROI.x0)*c/cols)*w);
+  for(let r=0;r<=rows;r++) ys.push((ROI.y0 + (ROI.y1-ROI.y0)*r/rows)*h);
+  return {cols,rows,xs,ys};
+}
+
+function drawOverlay(){
+  const {w,h} = IMG; if(!w) return;
+  octx.clearRect(0,0,w,h);
+  const {xs,ys} = gridLines();
+  octx.strokeStyle="rgba(255,80,80,.9)"; octx.lineWidth=Math.max(1.5,w/500);
+  octx.beginPath();
+  for(const x of xs){ octx.moveTo(x,ys[0]); octx.lineTo(x,ys[ys.length-1]); }
+  for(const y of ys){ octx.moveTo(xs[0],y); octx.lineTo(xs[xs.length-1],y); }
+  octx.stroke();
+  // corner handles
+  const R = Math.max(10,w/45);
+  const corners = [[ROI.x0,ROI.y0],[ROI.x1,ROI.y0],[ROI.x1,ROI.y1],[ROI.x0,ROI.y1]];
+  octx.fillStyle="rgba(255,206,133,.95)";
+  for(const [fx,fy] of corners){ octx.beginPath(); octx.arc(fx*w,fy*h,R,0,7); octx.fill(); }
+}
+
+// ---------- ROI dragging (pointer = mouse + touch) ----------
+let drag = null;
+overlay.addEventListener("pointerdown", ev => {
+  overlay.setPointerCapture(ev.pointerId);
+  const p = evtFrac(ev);
+  const corners = {x0y0:[ROI.x0,ROI.y0],x1y0:[ROI.x1,ROI.y0],x1y1:[ROI.x1,ROI.y1],x0y1:[ROI.x0,ROI.y1]};
+  let best=null, bd=0.05; // grab radius in fraction units
+  for(const k in corners){ const d=Math.hypot(corners[k][0]-p.fx, corners[k][1]-p.fy); if(d<bd){bd=d;best=k;} }
+  drag = best ? {type:"corner",k:best} :
+    (p.fx>ROI.x0&&p.fx<ROI.x1&&p.fy>ROI.y0&&p.fy<ROI.y1 ? {type:"move",ox:p.fx,oy:p.fy,r:{...ROI}} : null);
+});
+overlay.addEventListener("pointermove", ev => {
+  if(!drag) return;
+  const p = evtFrac(ev);
+  if(drag.type==="corner"){
+    if(drag.k.startsWith("x0")) ROI.x0=clamp(p.fx,0,ROI.x1-0.05); else ROI.x1=clamp(p.fx,ROI.x0+0.05,1);
+    if(drag.k.endsWith("y0")) ROI.y0=clamp(p.fy,0,ROI.y1-0.05); else ROI.y1=clamp(p.fy,ROI.y0+0.05,1);
+  } else if(drag.type==="move"){
+    const dx=p.fx-drag.ox, dy=p.fy-drag.oy, r=drag.r, wdt=r.x1-r.x0, hgt=r.y1-r.y0;
+    ROI.x0=clamp(r.x0+dx,0,1-wdt); ROI.x1=ROI.x0+wdt;
+    ROI.y0=clamp(r.y0+dy,0,1-hgt); ROI.y1=ROI.y0+hgt;
+  }
+  drawOverlay();
+});
+overlay.addEventListener("pointerup", ()=>drag=null);
+overlay.addEventListener("pointercancel", ()=>drag=null);
+
+function evtFrac(ev){
+  const rect = overlay.getBoundingClientRect();
+  return { fx:(ev.clientX-rect.left)/rect.width, fy:(ev.clientY-rect.top)/rect.height };
+}
+
+// ---------- controls ----------
+$("cols").addEventListener("input", drawOverlay);
+$("rows").addEventListener("input", drawOverlay);
+$("th").addEventListener("input", e => { $("thVal").textContent=(+e.target.value).toFixed(3); if(VIEW==="mask") drawImage(); });
+segment("metricSeg","m", v=>METRIC=v);
+segment("viewSeg","v", v=>{ VIEW=v; drawImage(); });
+function segment(id, attr, cb){
+  const seg=$(id);
+  seg.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{
+    seg.querySelectorAll("button").forEach(x=>x.classList.remove("on"));
+    b.classList.add("on"); cb(b.dataset[attr]);
+  }));
+}
+
+// ---------- Otsu ----------
+function otsuThreshold(gray){
+  const hist=new Array(256).fill(0);
+  for(let i=0;i<gray.length;i++) hist[Math.min(255,Math.max(0,Math.round(gray[i]*255)))]++;
+  const total=gray.length; let sum=0; for(let i=0;i<256;i++) sum+=i*hist[i];
+  let sumB=0,wB=0,best=-1,plateau=[];
+  for(let t=0;t<256;t++){
+    wB+=hist[t]; if(wB===0) continue; const wF=total-wB; if(wF===0) break;
+    sumB+=t*hist[t]; const mB=sumB/wB, mF=(sum-sumB)/wF;
+    const bt=wB*wF*(mB-mF)*(mB-mF);
+    if(bt>best+1e-9){best=bt;plateau=[t];} else if(Math.abs(bt-best)<=1e-9){plateau.push(t);}
+  }
+  return (plateau.length?plateau[plateau.length>>1]:128)/255;
+}
+function autoThresh(){
+  if(!IMG.w) return;
+  const t=otsuThreshold(IMG.gray);
+  $("th").value=t.toFixed(3); $("thVal").textContent=t.toFixed(3);
+  if(VIEW==="mask") drawImage();
+}
+
+// ---------- auto grid: bounding box of bright pixels ----------
+function autoGrid(){
+  if(!IMG.w) return;
+  const {w,h,gray}=IMG; const t=otsuThreshold(gray);
+  let minx=w,miny=h,maxx=0,maxy=0,found=false;
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+    if(gray[y*w+x]>t){ found=true; if(x<minx)minx=x; if(x>maxx)maxx=x; if(y<miny)miny=y; if(y>maxy)maxy=y; }
+  }
+  if(!found) return;
+  const padx=(maxx-minx)*0.02, pady=(maxy-miny)*0.04;
+  ROI.x0=clamp((minx-padx)/w,0,1); ROI.x1=clamp((maxx+padx)/w,0,1);
+  ROI.y0=clamp((miny-pady)/h,0,1); ROI.y1=clamp((maxy+pady)/h,0,1);
+  drawOverlay();
+}
+
+// ---------- analysis ----------
+function analyze(){
+  if(!IMG.w) return;
+  const {w,h,gray}=IMG;
+  const t=parseFloat($("th").value);
+  const {cols,rows} = gridLines();
+  const areas = Array.from({length:rows},()=>new Array(cols).fill(0));
+  const x0=ROI.x0*w, x1=ROI.x1*w, y0=ROI.y0*h, y1=ROI.y1*h;
+  const cw=(x1-x0)/cols, ch=(y1-y0)/rows;
+  for(let y=Math.floor(y0);y<y1;y++){
+    if(y<0||y>=h) continue;
+    const rr=Math.floor((y-y0)/ch); if(rr<0||rr>=rows) continue;
+    for(let x=Math.floor(x0);x<x1;x++){
+      if(x<0||x>=w) continue;
+      const g=gray[y*w+x]; if(g<=t) continue;
+      const cc=Math.floor((x-x0)/cw); if(cc<0||cc>=cols) continue;
+      areas[rr][cc] += (METRIC==="count") ? 1 : g;
+    }
+  }
+  // ratios to blank (column 0)
+  const conc = $("conc").value.split(",").map(s=>parseFloat(s.trim())).filter(v=>isFinite(v));
+  const nConc = cols-1;
+  const ratios = areas.map(row => row.slice(1).map(v => row[0]>0 ? v/row[0] : NaN));
+  const means=[], ses=[];
+  for(let c=0;c<nConc;c++){
+    const col=ratios.map(r=>r[c]).filter(v=>isFinite(v));
+    const m=col.reduce((a,b)=>a+b,0)/(col.length||1);
+    const sd=col.length>1?Math.sqrt(col.reduce((a,b)=>a+(b-m)**2,0)/(col.length-1)):0;
+    means.push(m); ses.push(col.length?sd/Math.sqrt(col.length):0);
+  }
+  let fit=null, lod=NaN;
+  if(conc.length===nConc && nConc>=3){
+    fit = fitLogistic(conc, means);
+    if(fit){
+      const baseline = fit.L/(1+Math.exp(-fit.k*(Math.min(...conc)-fit.x0)));
+      const sigma = ses.reduce((a,b)=>a+b,0)/ses.length;
+      const y=baseline+3*sigma;
+      lod = (y>0&&y<fit.L&&fit.k!==0) ? fit.x0 - Math.log(fit.L/y-1)/fit.k : NaN;
+    }
+  }
+  LAST = {areas,ratios,means,ses,conc,fit,lod,cols,rows,nConc};
+  showResults();
+  $("resCard").classList.remove("hidden");
+  $("resCard").scrollIntoView({behavior:"smooth"});
+}
+
+// 3-param logistic via damped Gauss-Newton (Levenberg-Marquardt).
+function fitLogistic(xs, ys){
+  const idx=[]; for(let i=0;i<xs.length;i++) if(isFinite(xs[i])&&isFinite(ys[i])) idx.push(i);
+  if(idx.length<3) return null;
+  const X=idx.map(i=>xs[i]), Y=idx.map(i=>ys[i]);
+  let L=Math.max(...Y)||1, k=1, x0=[...X].sort((a,b)=>a-b)[X.length>>1], lambda=1e-3, prev=Infinity;
+  const model=(L,k,x0,x)=>L/(1+Math.exp(-k*(x-x0)));
+  for(let it=0;it<200;it++){
+    const A=[[0,0,0],[0,0,0],[0,0,0]], g=[0,0,0]; let cost=0;
+    for(let i=0;i<X.length;i++){
+      const x=X[i], e=Math.exp(-k*(x-x0)), d=1+e, f=L/d, r=f-Y[i]; cost+=r*r;
+      const common=L*e/(d*d), J=[1/d, common*(x-x0), common*(-k)];
+      for(let a=0;a<3;a++){ g[a]+=J[a]*r; for(let b=0;b<3;b++) A[a][b]+=J[a]*J[b]; }
+    }
+    const Ad=A.map((row,a)=>row.map((v,b)=>a===b?v*(1+lambda):v));
+    const dlt=solve3(Ad, g.map(v=>-v)); if(!dlt){lambda*=10; continue;}
+    const nL=L+dlt[0], nk=k+dlt[1], nx0=x0+dlt[2];
+    let nc=0; for(let i=0;i<X.length;i++){const r=model(nL,nk,nx0,X[i])-Y[i]; nc+=r*r;}
+    if(nc<cost){ L=nL;k=nk;x0=nx0; lambda=Math.max(lambda/3,1e-9);
+      if(Math.abs(prev-nc)<1e-12){prev=nc;break;} prev=nc; }
+    else { lambda*=5; if(lambda>1e12) break; }
+  }
+  const ym=Y.reduce((a,b)=>a+b,0)/Y.length; let sr=0,st=0;
+  for(let i=0;i<X.length;i++){const r=model(L,k,x0,X[i])-Y[i]; sr+=r*r; st+=(Y[i]-ym)**2;}
+  return {L,k,x0,r2: st>0?1-sr/st:NaN};
+}
+function solve3(A,b){
+  const det=m=>m[0][0]*(m[1][1]*m[2][2]-m[1][2]*m[2][1])-m[0][1]*(m[1][0]*m[2][2]-m[1][2]*m[2][0])+m[0][2]*(m[1][0]*m[2][1]-m[1][1]*m[2][0]);
+  const D=det(A); if(Math.abs(D)<1e-18) return null;
+  const col=(m,c,v)=>m.map((row,i)=>row.map((x,j)=>j===c?v[i]:x));
+  return [0,1,2].map(c=>det(col(A,c,b))/D);
+}
+
+// ---------- results UI ----------
+function showResults(){
+  const {areas,ratios,means,ses,conc,fit,lod,cols,rows,nConc}=LAST;
+  // stats
+  let q="unknown", cls="";
+  if(fit){ q = fit.r2>=0.9?"good":"poor"; cls = fit.r2>=0.9?"good":"poor"; }
+  $("stats").innerHTML = fit ? `
+    <div class="stat"><b>${fit.r2.toFixed(3)}</b><span>R²</span></div>
+    <div class="stat"><b>${sig(fit.x0)}</b><span>EC50</span></div>
+    <div class="stat"><b>${isFinite(lod)?sig(lod):"—"}</b><span>LOD</span></div>
+    <div class="stat"><b>${sig(fit.L)}</b><span>L (上限)</span></div>
+    <div class="stat"><b>${sig(fit.k)}</b><span>k (斜率)</span></div>
+    <div class="stat"><b><span class="badge ${cls}">${q}</span></b><span>擬合品質</span></div>`
+    : `<div class="stat"><b>—</b><span>需要 ≥3 個濃度且數量相符</span></div>`;
+  drawCalibration();
+  // area table
+  const labels = ["空白", ...conc.map(c=>String(c))];
+  let html = "<table><tr><th>列\\欄</th>"+labels.map(l=>`<th>${l}</th>`).join("")+"</tr>";
+  for(let r=0;r<rows;r++){
+    html += `<tr><td>row ${r+1}</td>` + areas[r].map(v=>`<td>${Math.round(v)}</td>`).join("") + "</tr>";
+  }
+  html += `<tr><td>ratio 平均</td><td>1.00</td>` + means.map(m=>`<td>${m.toFixed(2)}</td>`).join("") + "</tr></table>";
+  $("tableWrap").innerHTML = html;
+}
+function sig(v){ return (isFinite(v)? (Math.abs(v)>=100?v.toFixed(0):Math.abs(v)>=1?v.toFixed(2):v.toPrecision(2)) : "—"); }
+
+function drawCalibration(){
+  const {means,ses,conc,fit,lod}=LAST;
+  const cv=$("cal"); const W=cv.clientWidth||600; cv.width=W; const H=cv.height=360;
+  const g=cv.getContext("2d");
+  g.fillStyle="#1a120c"; g.fillRect(0,0,W,H);
+  const L={l:48,r:14,t:14,b:40}, pw=W-L.l-L.r, ph=H-L.t-L.b;
+  const valid = conc.filter(v=>v>0);
+  if(!valid.length){ return; }
+  const xmin=Math.log10(Math.min(...valid)), xmax=Math.log10(Math.max(...valid));
+  const yvals = means.concat(means.map((m,i)=>m+ses[i]), means.map((m,i)=>m-ses[i]));
+  let ymin=Math.min(0,...yvals), ymax=Math.max(...yvals)*1.1||1;
+  const mapX=v=>L.l+(Math.log10(v)-xmin)/((xmax-xmin)||1)*pw;
+  const mapY=v=>L.t+ph-(v-ymin)/((ymax-ymin)||1)*ph;
+  // axes
+  g.strokeStyle="#4a3623"; g.fillStyle="#b79b7d"; g.font="11px sans-serif"; g.lineWidth=1;
+  g.beginPath(); g.moveTo(L.l,L.t); g.lineTo(L.l,L.t+ph); g.lineTo(L.l+pw,L.t+ph); g.stroke();
+  // decade gridlines
+  for(let d=Math.floor(xmin); d<=Math.ceil(xmax); d++){
+    const x=mapX(Math.pow(10,d)); if(x<L.l-1||x>L.l+pw+1) continue;
+    g.strokeStyle="#33261a"; g.beginPath(); g.moveTo(x,L.t); g.lineTo(x,L.t+ph); g.stroke();
+    g.fillText("1e"+d, x-10, L.t+ph+16);
+  }
+  for(let i=0;i<=4;i++){ const yv=ymin+(ymax-ymin)*i/4, y=mapY(yv);
+    g.fillText(yv.toFixed(1), 6, y+3); }
+  g.fillStyle="#b79b7d"; g.fillText("Concentration", L.l+pw/2-30, H-6);
+  g.save(); g.translate(12,L.t+ph/2+30); g.rotate(-Math.PI/2); g.fillText("Intensity / blank",0,0); g.restore();
+  // fit curve
+  if(fit && isFinite(fit.L)){
+    g.strokeStyle="#e8a34d"; g.lineWidth=2; g.beginPath();
+    for(let i=0;i<=200;i++){ const lx=xmin+(xmax-xmin)*i/200, xv=Math.pow(10,lx);
+      const yv=fit.L/(1+Math.exp(-fit.k*(xv-fit.x0)));
+      const X=mapX(xv), Y=mapY(yv); i?g.lineTo(X,Y):g.moveTo(X,Y); }
+    g.stroke();
+    if(isFinite(lod)&&lod>0){ const x=mapX(lod); g.strokeStyle="#6fbf73"; g.setLineDash([4,4]);
+      g.beginPath(); g.moveTo(x,L.t); g.lineTo(x,L.t+ph); g.stroke(); g.setLineDash([]); }
+  }
+  // points + error bars
+  for(let i=0;i<conc.length;i++){
+    if(conc[i]<=0) continue; const X=mapX(conc[i]), Y=mapY(means[i]);
+    g.strokeStyle="#ff8a8a"; g.beginPath();
+    g.moveTo(X,mapY(means[i]-ses[i])); g.lineTo(X,mapY(means[i]+ses[i]));
+    g.moveTo(X-4,mapY(means[i]-ses[i])); g.lineTo(X+4,mapY(means[i]-ses[i]));
+    g.moveTo(X-4,mapY(means[i]+ses[i])); g.lineTo(X+4,mapY(means[i]+ses[i])); g.stroke();
+    g.fillStyle="#ffce85"; g.beginPath(); g.arc(X,Y,4,0,7); g.fill();
+  }
+}
+
+// ---------- CSV export ----------
+function exportCSV(){
+  if(!LAST) return;
+  const {areas,means,conc,fit,lod,rows}=LAST;
+  const labels=["blank",...conc.map(String)];
+  let csv="section,"+labels.join(",")+"\n";
+  for(let r=0;r<rows;r++) csv+=`row${r+1},`+areas[r].map(v=>Math.round(v)).join(",")+"\n";
+  csv+="ratio_mean,1,"+means.map(m=>m.toFixed(4)).join(",")+"\n";
+  if(fit) csv+=`\nfit,L,${fit.L},k,${fit.k},x0/EC50,${fit.x0},R2,${fit.r2},LOD,${lod}\n`;
+  const blob=new Blob([csv],{type:"text/csv"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download="coffee_ring_result.csv"; a.click();
+}
+
+// ---------- helpers ----------
+function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+function clampInt(v,a,b){ return Math.max(a,Math.min(b,Math.round(+v||a))); }
+window.addEventListener("resize", ()=>{ if(LAST) drawCalibration(); });
+</script>
+</body>
+</html>

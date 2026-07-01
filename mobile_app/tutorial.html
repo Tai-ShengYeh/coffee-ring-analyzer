@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#7a3b00">
+<title>使用教學 · Coffee Ring Analyzer</title>
+<style>
+  :root { --bg:#1c1410; --panel:#2a1f17; --acc:#e8a34d; --acc2:#ffce85; --txt:#f4ead9; --muted:#b79b7d; --line:#4a3623; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,"Segoe UI",Roboto,"Noto Sans TC",sans-serif;
+         background:var(--bg); color:var(--txt); line-height:1.7; }
+  header { padding:18px 16px; background:linear-gradient(135deg,#7a3b00,#c8791f);
+           position:sticky; top:0; z-index:5; box-shadow:0 2px 8px rgba(0,0,0,.4); }
+  header h1 { margin:0; font-size:20px; }
+  header p { margin:3px 0 0; font-size:12px; opacity:.92; }
+  main { max-width:820px; margin:0 auto; padding:16px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px;
+          padding:16px 18px; margin-bottom:16px; }
+  h2 { color:var(--acc2); font-size:17px; margin:2px 0 10px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  h3 { color:var(--acc); font-size:14px; margin:16px 0 4px; }
+  a { color:var(--acc2); }
+  code { background:#160f0a; padding:1px 6px; border-radius:5px; font-size:13px; color:#ffd9a0; }
+  pre { background:#160f0a; border:1px solid var(--line); border-radius:8px; padding:12px;
+        overflow-x:auto; font-size:13px; }
+  ol, ul { padding-left:22px; }
+  li { margin:5px 0; }
+  .btn { display:inline-block; background:var(--acc); color:#301700; font-weight:700;
+         padding:11px 18px; border-radius:10px; text-decoration:none; margin:6px 6px 0 0; }
+  .btn.sec { background:#3d2c1c; color:var(--acc2); border:1px solid var(--line); }
+  .steps { counter-reset:s; list-style:none; padding:0; }
+  .steps > li { counter-increment:s; position:relative; padding:10px 0 10px 44px; border-bottom:1px dashed var(--line); }
+  .steps > li:last-child { border-bottom:none; }
+  .steps > li::before { content:counter(s); position:absolute; left:0; top:10px;
+      width:30px; height:30px; background:var(--acc); color:#301700; font-weight:700;
+      border-radius:50%; display:flex; align-items:center; justify-content:center; }
+  table { width:100%; border-collapse:collapse; font-size:13px; margin:8px 0; }
+  th,td { border:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }
+  th { color:var(--acc2); background:#241a12; }
+  .tip { background:#241a12; border-left:4px solid var(--acc); border-radius:6px; padding:10px 12px; margin:10px 0; font-size:14px; }
+  .warn { border-left-color:#ff9a6b; }
+  .muted { color:var(--muted); font-size:13px; }
+  .kpi { display:inline-block; background:#160f0a; border:1px solid var(--line); border-radius:6px; padding:2px 8px; margin:2px; font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📖 Coffee Ring Analyzer — 使用教學</h1>
+  <p>手機/瀏覽器版 · 咖啡環效應 (coffee-ring effect) 樣點陣列定量分析</p>
+</header>
+<main>
+
+  <div class="card">
+    <a class="btn" href="index.html">🚀 開始使用分析工具</a>
+    <a class="btn sec" href="#quick">⏱️ 30 秒快速上手</a>
+    <p class="muted" style="margin-top:12px">這是什麼：把一排「咖啡環」樣點的照片，自動量化成
+    面積數據並繪出濃度–訊號校正曲線 (R²、EC50、LOD)。所有運算都在你的裝置瀏覽器內完成，
+    <b>影像不會上傳到任何伺服器</b>。</p>
+  </div>
+
+  <div class="card" id="quick">
+    <h2>⏱️ 30 秒快速上手</h2>
+    <ol class="steps">
+      <li>開啟工具，按 <b>🧪 載入範例圖</b> 先試跑一次 (不需自己的照片)。</li>
+      <li>按 <b>🎯 自動偵測方框</b> 與 <b>✨ 自動閾值</b>，紅色網格會自動對準樣點。</li>
+      <li>確認 <b>欄數 (含空白)</b>、<b>列數</b> 與 <b>濃度</b> 欄位正確。</li>
+      <li>按 <b>🔬 分析並繪製校正曲線</b>，看 R²/EC50/LOD 與曲線。</li>
+      <li>按 <b>⬇️ 匯出 CSV</b> 取得數據。</li>
+    </ol>
+    <div class="tip">先用範例圖熟悉流程，再換成自己拍的照片，最不會卡關。</div>
+  </div>
+
+  <div class="card">
+    <h2>1 · 取得影像</h2>
+    <p>三種來源，任選其一：</p>
+    <table>
+      <tr><th>方式</th><th>說明</th><th>適用</th></tr>
+      <tr><td>🎥 即時預覽</td><td>頁內開啟相機串流，對準後按「擷取此畫面」；多鏡頭可下拉切換</td><td>桌機/手機即時拍，最準</td></tr>
+      <tr><td>📷 拍照</td><td>叫出系統相機 App 拍一張</td><td>手機</td></tr>
+      <tr><td>🖼️ 上傳</td><td>選擇既有的圖片檔</td><td>已拍好或掃描的圖</td></tr>
+    </table>
+    <div class="tip warn">🎥 即時預覽需要 <b>https 或 localhost</b> 環境，且要允許相機權限。
+      用 <code>file://</code> 直接開檔時，請改用「拍照」或「上傳」。</div>
+    <h3>拍攝建議</h3>
+    <ul>
+      <li>光線<b>均勻</b>、避免反光與陰影 (自適應閾值可補救部分不均，但不如一開始拍好)。</li>
+      <li>相機<b>垂直俯拍</b>，整排樣點盡量填滿畫面、保持水平。</li>
+      <li>背景與樣點對比明顯 (深色底 + 亮環最理想)。</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>2 · 對準網格</h2>
+    <ol>
+      <li>設定 <b>欄數 (含空白)</b> 與 <b>列數 (重複)</b>。第 1 欄視為<b>空白/參考</b>，其餘欄為濃度序列。</li>
+      <li>按 <b>🎯 自動偵測方框</b> 讓程式抓出整排樣點的外框；或用手指/滑鼠<b>拖曳四個角</b>微調。</li>
+      <li>程式會把外框<b>平均分割</b>成「欄 × 列」網格，每格對準一個樣點即可。</li>
+    </ol>
+    <div class="tip">紅色格線只要各自框住一個樣點就好，不必完美貼齊邊緣。</div>
+  </div>
+
+  <div class="card">
+    <h2>3 · 閾值與量測指標</h2>
+    <h3>閾值 (Threshold)</h3>
+    <p>大於閾值的像素才算「訊號」。按 <b>✨ 自動閾值</b> 用 Otsu 自動決定，或拉滑桿手動調整。
+      切到 <b>閾值遮罩</b> 檢視，白色就是被算進去的像素——調到剛好蓋住環、又不吃進背景最好。</p>
+    <table>
+      <tr><th>指標</th><th>意義</th><th>何時用</th></tr>
+      <tr><td>像素數 (area)</td><td>超過閾值的像素<b>個數</b> (論文的 coffee-ring area)</td><td>預設；比較環的大小</td></tr>
+      <tr><td>積分強度</td><td>超過閾值像素的<b>亮度總和</b></td><td>訊號強弱差異大時更靈敏</td></tr>
+    </table>
+    <div class="tip warn">若光線不均，可在桌面/Python 版開「自適應逐格閾值」。但當訊號本身就是「亮度」時，
+      單一全域閾值通常給出更乾淨的劑量反應曲線。</div>
+  </div>
+
+  <div class="card">
+    <h2>4 · 讀懂結果</h2>
+    <p>每格算出面積後，各濃度除以同列的空白格得到<b>相對訊號</b> (ratio)，跨列取平均並畫上標準誤，
+      再以三參數 logistic 擬合：</p>
+    <pre>y = L / (1 + exp(-k · (x - x0)))</pre>
+    <table>
+      <tr><th>數值</th><th>意義</th></tr>
+      <tr><td><span class="kpi">R²</span></td><td>擬合好壞 (越接近 1 越好；&lt; 0.9 會標記為 poor，代表網格/閾值/濃度可能對不上)</td></tr>
+      <tr><td><span class="kpi">EC50</span></td><td>反應到一半時的濃度 (= x0，曲線轉折點)</td></tr>
+      <tr><td><span class="kpi">LOD</span></td><td>估計偵測極限：訊號 = 基線 + 3×標準誤 所對應的濃度</td></tr>
+      <tr><td><span class="kpi">L / k</span></td><td>曲線上限 / 斜率</td></tr>
+    </table>
+    <p><b>匯出 CSV</b> 內含各列各欄面積、ratio 平均，以及擬合參數，可直接貼進 Excel/Origin。</p>
+  </div>
+
+  <div class="card">
+    <h2>疑難排解</h2>
+    <table>
+      <tr><th>狀況</th><th>可能原因 / 解法</th></tr>
+      <tr><td>即時預覽開不了</td><td>非 https/localhost，或未給相機權限。改用「拍照」「上傳」，或把網站放上 https。</td></tr>
+      <tr><td>擬合品質 poor</td><td>網格沒對準、閾值太高/太低、或濃度數量與非空白欄數不符。用「閾值遮罩」檢查白色範圍。</td></tr>
+      <tr><td>面積不隨濃度變化</td><td>閾值把整片背景都吃進去了，或方框把樣點切一半。調閾值、重新拖曳方框。</td></tr>
+      <tr><td>濃度欄位紅字/無曲線</td><td>濃度需以逗號分隔，且個數 = 欄數 − 1 (扣掉空白欄)。至少要 3 個濃度才能擬合。</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>桌面 / 批次分析 (Python 版)</h2>
+    <p>需要一次處理多張圖、疊圖比較、或環形對比指標時，用同演算法的 Python 版：</p>
+    <pre># 圖形化介面 (含 webcam 拍照)
+streamlit run app.py
+
+# 命令列批次 + 自動網格/閾值 + 疊圖
+python cli.py images/*.jpg --auto-threshold --auto-grid --metric intensity --ring -o out/</pre>
+    <p class="muted">桌面版可指定不等間距的列邊界、批次疊圖、環形對比熱圖等進階功能。</p>
+  </div>
+
+  <div class="card" style="text-align:center">
+    <a class="btn" href="index.html">🚀 開始使用分析工具</a>
+    <p class="muted" style="margin-top:12px">所有運算在你的瀏覽器內完成 · 影像不會上傳</p>
+  </div>
+
+</main>
+</body>
+</html>
